@@ -8,19 +8,53 @@ def run_backtest(
     initial_balance: float = 10000.0,
     position_size_pct: float = 100.0,
     fee_pct: float = 0.1,
+    stop_loss_pct: "float | None" = None,
+    take_profit_pct: "float | None" = None,
 ) -> dict:
     """Long-only backtest over a dataframe with a `signal` column (BUY/SELL/None).
+
+    If `stop_loss_pct` / `take_profit_pct` are set, an open position exits
+    early — at the stop/target price, not the candle close — the first time
+    a candle's low/high crosses it, checked before that candle's SELL signal.
 
     Returns a dict with `trades` (closed round-trip trades), `equity_curve`,
     and summary `metrics`.
     """
     balance = initial_balance
-    position = None  # {'entry_price', 'qty', 'entry_time', 'cost_basis'}
+    position = None  # {'entry_price', 'qty', 'entry_time', 'cost_basis', 'stop_price', 'target_price'}
     trades = []
     equity_rows = []
 
+    def close_position(exit_price, exit_time, reason):
+        nonlocal balance, position
+        proceeds = position["qty"] * exit_price
+        fee = proceeds * fee_pct / 100
+        net_proceeds = proceeds - fee
+        balance += net_proceeds
+        pnl = net_proceeds - position["cost_basis"]
+        trades.append(
+            {
+                "entry_time": position["entry_time"],
+                "exit_time": exit_time,
+                "entry_price": position["entry_price"],
+                "exit_price": exit_price,
+                "qty": position["qty"],
+                "pnl": pnl,
+                "pnl_pct": pnl / position["cost_basis"] * 100,
+                "exit_reason": reason,
+            }
+        )
+        position = None
+
     for _, row in df.iterrows():
         price = row["close"]
+
+        if position is not None:
+            if position["stop_price"] is not None and row["low"] <= position["stop_price"]:
+                close_position(position["stop_price"], row["timestamp"], "stop_loss")
+            elif position is not None and position["target_price"] is not None and row["high"] >= position["target_price"]:
+                close_position(position["target_price"], row["timestamp"], "take_profit")
+
         equity = balance + (position["qty"] * price if position else 0.0)
         equity_rows.append({"timestamp": row["timestamp"], "equity": equity})
 
@@ -36,26 +70,12 @@ def run_backtest(
                 "qty": qty,
                 "entry_time": row["timestamp"],
                 "cost_basis": trade_amount,
+                "stop_price": price * (1 - stop_loss_pct / 100) if stop_loss_pct else None,
+                "target_price": price * (1 + take_profit_pct / 100) if take_profit_pct else None,
             }
 
         elif signal == SELL and position is not None:
-            proceeds = position["qty"] * price
-            fee = proceeds * fee_pct / 100
-            net_proceeds = proceeds - fee
-            balance += net_proceeds
-            pnl = net_proceeds - position["cost_basis"]
-            trades.append(
-                {
-                    "entry_time": position["entry_time"],
-                    "exit_time": row["timestamp"],
-                    "entry_price": position["entry_price"],
-                    "exit_price": price,
-                    "qty": position["qty"],
-                    "pnl": pnl,
-                    "pnl_pct": pnl / position["cost_basis"] * 100,
-                }
-            )
-            position = None
+            close_position(price, row["timestamp"], "signal")
 
     equity_curve = pd.DataFrame(equity_rows)
     final_equity = equity_curve["equity"].iloc[-1] if len(equity_curve) else initial_balance
@@ -124,6 +144,11 @@ def print_summary(result: dict) -> None:
     print(f"Total return:         {m['total_return_pct']:.2f}%")
     print(f"Max drawdown:         {m['max_drawdown_pct']:.2f}%")
     print(f"Buy & hold return:    {m['buy_and_hold_return_pct']:.2f}%")
+    reasons = {}
+    for t in result["trades"]:
+        reasons[t.get("exit_reason", "signal")] = reasons.get(t.get("exit_reason", "signal"), 0) + 1
+    if reasons:
+        print(f"Exits by reason:      {reasons}")
     if m["open_position_at_end"]:
         print("Note: a long position was still open at the end of the backtest")
         print("      (unrealized P&L is included in final equity, not in trade stats).")

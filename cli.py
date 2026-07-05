@@ -50,6 +50,8 @@ def cmd_backtest(args) -> None:
         initial_balance=bt_cfg["initial_balance"],
         position_size_pct=bt_cfg["position_size_pct"],
         fee_pct=bt_cfg["fee_pct"],
+        stop_loss_pct=args.stop_loss if args.stop_loss is not None else bt_cfg.get("stop_loss_pct"),
+        take_profit_pct=args.take_profit if args.take_profit is not None else bt_cfg.get("take_profit_pct"),
     )
     print_summary(result)
 
@@ -97,6 +99,8 @@ def main() -> None:
     )
     backtest_parser.add_argument("--yahoo-interval", default="1h", help="Yahoo Finance interval, e.g. 1h, 1d (default: 1h)")
     backtest_parser.add_argument("--yahoo-range", default="730d", help="Yahoo Finance lookback range, e.g. 730d, max (default: 730d)")
+    backtest_parser.add_argument("--stop-loss", type=float, default=None, help="Override stop-loss %% below entry (default: config.yaml value)")
+    backtest_parser.add_argument("--take-profit", type=float, default=None, help="Override take-profit %% above entry (default: config.yaml value)")
     backtest_parser.set_defaults(func=cmd_backtest)
 
     paper_parser = subparsers.add_parser("paper", help="Run the live paper-trading loop (simulated orders only)")

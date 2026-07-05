@@ -7,14 +7,16 @@ timeframe: 1h
 strategy:
   sma_fast: 20
   sma_slow: 200
-  closeness_pct: 2.0        # SMA20/SMA200 must be within this % of each other to consider a signal
-  touch_tolerance_pct: 0.15 # candle open within this % of SMA20 counts as a "touch" (used when SMA20 isn't inside the candle's high/low range)
+  closeness_pct: 1.5        # SMA20/SMA200 must be within this % of each other to consider a signal
+  touch_tolerance_pct: 0.2  # candle open within this % of SMA20 counts as a "touch" (used when SMA20 isn't inside the candle's high/low range)
 
 backtest:
   since: "2023-01-01T00:00:00Z"
   initial_balance: 10000
   position_size_pct: 100    # % of available balance used per trade
   fee_pct: 0.1              # taker fee, percent per trade (Binance spot default)
+  stop_loss_pct: 7.0        # exit if price falls this % below entry (null to disable)
+  take_profit_pct: null     # exit if price rises this % above entry (null to disable)
   data_file: data/btc_usdt_1h.csv
 
 paper:
