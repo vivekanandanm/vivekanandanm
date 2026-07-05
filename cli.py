@@ -43,6 +43,7 @@ def cmd_backtest(args) -> None:
         sma_slow=strat_cfg["sma_slow"],
         closeness_pct=strat_cfg["closeness_pct"],
         touch_tolerance_pct=strat_cfg["touch_tolerance_pct"],
+        mode=args.signal,
     )
 
     result = run_backtest(
@@ -99,6 +100,12 @@ def main() -> None:
     )
     backtest_parser.add_argument("--yahoo-interval", default="1h", help="Yahoo Finance interval, e.g. 1h, 1d (default: 1h)")
     backtest_parser.add_argument("--yahoo-range", default="730d", help="Yahoo Finance lookback range, e.g. 730d, max (default: 730d)")
+    backtest_parser.add_argument(
+        "--signal",
+        choices=["touch", "cross"],
+        default="touch",
+        help="Signal mode: touch (SMA20/SMA200 closeness + candle-touches-SMA20 pullback entry) or cross (classic golden/death cross)",
+    )
     backtest_parser.add_argument("--stop-loss", type=float, default=None, help="Override stop-loss %% below entry (default: config.yaml value)")
     backtest_parser.add_argument("--take-profit", type=float, default=None, help="Override take-profit %% above entry (default: config.yaml value)")
     backtest_parser.set_defaults(func=cmd_backtest)

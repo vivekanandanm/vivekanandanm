@@ -54,12 +54,38 @@ def generate_signals(
     return df
 
 
+def generate_cross_signals(df: pd.DataFrame) -> pd.DataFrame:
+    """Classic golden-cross / death-cross signals: BUY when SMA20 crosses
+    above SMA200, SELL when it crosses below. No closeness/touch filter —
+    aims to ride full trend moves rather than only pullback entries.
+    Requires `sma_fast`/`sma_slow` columns produced by compute_indicators()."""
+    df = df.copy()
+    prev_fast = df["sma_fast"].shift(1)
+    prev_slow = df["sma_slow"].shift(1)
+
+    crossed_above = (prev_fast <= prev_slow) & (df["sma_fast"] > df["sma_slow"])
+    crossed_below = (prev_fast >= prev_slow) & (df["sma_fast"] < df["sma_slow"])
+    valid = prev_fast.notna() & prev_slow.notna() & df["sma_fast"].notna() & df["sma_slow"].notna()
+
+    signals = pd.Series([None] * len(df), index=df.index, dtype=object)
+    signals[valid & crossed_above] = BUY
+    signals[valid & crossed_below] = SELL
+
+    df["signal"] = signals
+    return df
+
+
 def build_signals(
     df: pd.DataFrame,
     sma_fast: int = 20,
     sma_slow: int = 200,
     closeness_pct: float = 2.0,
     touch_tolerance_pct: float = 0.15,
+    mode: str = "touch",
 ) -> pd.DataFrame:
+    """mode='touch': SMA20/SMA200 closeness + candle-touches-SMA20 strategy.
+    mode='cross': classic golden-cross/death-cross (SMA20 crosses SMA200)."""
     df = compute_indicators(df, sma_fast, sma_slow)
+    if mode == "cross":
+        return generate_cross_signals(df)
     return generate_signals(df, sma_fast, sma_slow, closeness_pct, touch_tolerance_pct)

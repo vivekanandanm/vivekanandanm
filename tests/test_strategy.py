@@ -1,6 +1,6 @@
 import pandas as pd
 
-from src.strategy import compute_indicators, generate_signals
+from src.strategy import compute_indicators, generate_cross_signals, generate_signals
 
 
 def make_row(sma_fast, sma_slow, open_, high, low, close, ts="2024-01-01T00:00:00Z"):
@@ -54,6 +54,42 @@ def test_no_buy_signal_on_red_candle_even_in_uptrend():
     )
     result = generate_signals(df, closeness_pct=2.0, touch_tolerance_pct=0.15)
     assert result["signal"].iloc[0] is None
+
+
+def test_cross_signal_buy_on_golden_cross():
+    df = pd.DataFrame(
+        [
+            {"timestamp": pd.Timestamp("2024-01-01"), "sma_fast": 99, "sma_slow": 100},
+            {"timestamp": pd.Timestamp("2024-01-02"), "sma_fast": 101, "sma_slow": 100},
+        ]
+    )
+    result = generate_cross_signals(df)
+    assert result["signal"].iloc[0] is None
+    assert result["signal"].iloc[1] == "BUY"
+
+
+def test_cross_signal_sell_on_death_cross():
+    df = pd.DataFrame(
+        [
+            {"timestamp": pd.Timestamp("2024-01-01"), "sma_fast": 101, "sma_slow": 100},
+            {"timestamp": pd.Timestamp("2024-01-02"), "sma_fast": 99, "sma_slow": 100},
+        ]
+    )
+    result = generate_cross_signals(df)
+    assert result["signal"].iloc[0] is None
+    assert result["signal"].iloc[1] == "SELL"
+
+
+def test_cross_signal_no_signal_without_crossing():
+    df = pd.DataFrame(
+        [
+            {"timestamp": pd.Timestamp("2024-01-01"), "sma_fast": 101, "sma_slow": 100},
+            {"timestamp": pd.Timestamp("2024-01-02"), "sma_fast": 102, "sma_slow": 100},
+        ]
+    )
+    result = generate_cross_signals(df)
+    assert result["signal"].iloc[0] is None
+    assert result["signal"].iloc[1] is None
 
 
 def test_compute_indicators_rolling_means():
