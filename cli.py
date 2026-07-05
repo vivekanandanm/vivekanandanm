@@ -9,6 +9,7 @@ from src.data_fetcher import load_or_fetch
 from src.kraken_rest import fetch_ohlcv as fetch_kraken_native
 from src.paper_trader import run_loop
 from src.strategy import build_signals
+from src.yahoo_finance import fetch_ohlcv as fetch_yahoo
 
 
 def cmd_backtest(args) -> None:
@@ -17,7 +18,10 @@ def cmd_backtest(args) -> None:
     bt_cfg = cfg["backtest"]
     since = args.since or bt_cfg["since"]
 
-    if args.source == "kraken-native":
+    if args.source == "yahoo":
+        print(f"Fetching BTC-USD {args.yahoo_interval} candles from Yahoo Finance (range={args.yahoo_range})...")
+        df = fetch_yahoo("BTC-USD", interval=args.yahoo_interval, range_=args.yahoo_range)
+    elif args.source == "kraken-native":
         print("Fetching BTC/USD 1h candles from Kraken's public REST API (no ccxt)...")
         print("Note: Kraken's OHLC endpoint only returns a recent rolling window (~30 days for 1h).")
         df = fetch_kraken_native("XBTUSD", interval_minutes=60)
@@ -87,10 +91,12 @@ def main() -> None:
     backtest_parser.add_argument("--plot", action="store_true", help="Save an equity curve chart")
     backtest_parser.add_argument(
         "--source",
-        choices=["ccxt", "kraken-native"],
+        choices=["ccxt", "kraken-native", "yahoo"],
         default="ccxt",
-        help="Data backend: ccxt (full history, needs exchange API access) or kraken-native (plain REST, limited window, works where ccxt is blocked)",
+        help="Data backend: ccxt (full history, needs exchange API access), kraken-native (plain REST, ~30 day window), or yahoo (plain REST, ~2yr of 1h / full daily history)",
     )
+    backtest_parser.add_argument("--yahoo-interval", default="1h", help="Yahoo Finance interval, e.g. 1h, 1d (default: 1h)")
+    backtest_parser.add_argument("--yahoo-range", default="730d", help="Yahoo Finance lookback range, e.g. 730d, max (default: 730d)")
     backtest_parser.set_defaults(func=cmd_backtest)
 
     paper_parser = subparsers.add_parser("paper", help="Run the live paper-trading loop (simulated orders only)")
