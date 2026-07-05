@@ -53,3 +53,16 @@ def fetch_ohlcv(symbol: str = "BTC-USD", interval: str = "1h", range_: str = "73
     )
     df = df.dropna(subset=["open", "high", "low", "close"])
     return df[COLUMNS].sort_values("timestamp").reset_index(drop=True)
+
+
+def resample(df, rule: str):
+    """Aggregate finer candles (e.g. 1h) up to a coarser timeframe (e.g. '4h',
+    '1D') Yahoo doesn't offer natively. `rule` is a pandas offset alias."""
+    resampled = (
+        df.set_index("timestamp")
+        .resample(rule, label="left", closed="left")
+        .agg({"open": "first", "high": "max", "low": "min", "close": "last", "volume": "sum"})
+        .dropna()
+        .reset_index()
+    )
+    return resampled[COLUMNS]

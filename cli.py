@@ -10,6 +10,7 @@ from src.kraken_rest import fetch_ohlcv as fetch_kraken_native
 from src.paper_trader import run_loop
 from src.strategy import build_signals
 from src.yahoo_finance import fetch_ohlcv as fetch_yahoo
+from src.yahoo_finance import resample as resample_yahoo
 
 
 def cmd_backtest(args) -> None:
@@ -21,6 +22,9 @@ def cmd_backtest(args) -> None:
     if args.source == "yahoo":
         print(f"Fetching BTC-USD {args.yahoo_interval} candles from Yahoo Finance (range={args.yahoo_range})...")
         df = fetch_yahoo("BTC-USD", interval=args.yahoo_interval, range_=args.yahoo_range)
+        if args.yahoo_resample:
+            df = resample_yahoo(df, args.yahoo_resample)
+            print(f"Resampled to {args.yahoo_resample} candles.")
     elif args.source == "kraken-native":
         print("Fetching BTC/USD 1h candles from Kraken's public REST API (no ccxt)...")
         print("Note: Kraken's OHLC endpoint only returns a recent rolling window (~30 days for 1h).")
@@ -100,6 +104,11 @@ def main() -> None:
     )
     backtest_parser.add_argument("--yahoo-interval", default="1h", help="Yahoo Finance interval, e.g. 1h, 1d (default: 1h)")
     backtest_parser.add_argument("--yahoo-range", default="730d", help="Yahoo Finance lookback range, e.g. 730d, max (default: 730d)")
+    backtest_parser.add_argument(
+        "--yahoo-resample",
+        default=None,
+        help="Aggregate fetched Yahoo candles up to a coarser timeframe not offered natively, e.g. 4h, 1D (pandas offset alias)",
+    )
     backtest_parser.add_argument(
         "--signal",
         choices=["touch", "cross"],
