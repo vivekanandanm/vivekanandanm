@@ -6,6 +6,7 @@ import pandas as pd
 from src.backtester import print_summary, run_backtest
 from src.config import load_config
 from src.data_fetcher import load_or_fetch
+from src.kraken_rest import fetch_ohlcv as fetch_kraken_native
 from src.paper_trader import run_loop
 from src.strategy import build_signals
 
@@ -16,15 +17,20 @@ def cmd_backtest(args) -> None:
     bt_cfg = cfg["backtest"]
     since = args.since or bt_cfg["since"]
 
-    print(f"Fetching {cfg['symbol']} {cfg['timeframe']} candles from {cfg['exchange']} since {since}...")
-    df = load_or_fetch(
-        exchange_id=cfg["exchange"],
-        symbol=cfg["symbol"],
-        timeframe=cfg["timeframe"],
-        since=since,
-        cache_path=bt_cfg["data_file"],
-        refresh=args.refresh,
-    )
+    if args.source == "kraken-native":
+        print("Fetching BTC/USD 1h candles from Kraken's public REST API (no ccxt)...")
+        print("Note: Kraken's OHLC endpoint only returns a recent rolling window (~30 days for 1h).")
+        df = fetch_kraken_native("XBTUSD", interval_minutes=60)
+    else:
+        print(f"Fetching {cfg['symbol']} {cfg['timeframe']} candles from {cfg['exchange']} since {since}...")
+        df = load_or_fetch(
+            exchange_id=cfg["exchange"],
+            symbol=cfg["symbol"],
+            timeframe=cfg["timeframe"],
+            since=since,
+            cache_path=bt_cfg["data_file"],
+            refresh=args.refresh,
+        )
     print(f"Loaded {len(df)} candles.")
 
     signals_df = build_signals(
@@ -79,6 +85,12 @@ def main() -> None:
     backtest_parser.add_argument("--since", help="Override start date, e.g. 2023-01-01")
     backtest_parser.add_argument("--refresh", action="store_true", help="Refetch all historical data, ignoring cache")
     backtest_parser.add_argument("--plot", action="store_true", help="Save an equity curve chart")
+    backtest_parser.add_argument(
+        "--source",
+        choices=["ccxt", "kraken-native"],
+        default="ccxt",
+        help="Data backend: ccxt (full history, needs exchange API access) or kraken-native (plain REST, limited window, works where ccxt is blocked)",
+    )
     backtest_parser.set_defaults(func=cmd_backtest)
 
     paper_parser = subparsers.add_parser("paper", help="Run the live paper-trading loop (simulated orders only)")
