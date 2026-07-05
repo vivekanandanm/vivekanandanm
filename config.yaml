@@ -1,0 +1,26 @@
+# Trading bot configuration
+
+exchange: binance
+symbol: BTC/USDT
+timeframe: 1h
+
+strategy:
+  sma_fast: 20
+  sma_slow: 200
+  closeness_pct: 2.0        # SMA20/SMA200 must be within this % of each other to consider a signal
+  touch_tolerance_pct: 0.15 # candle open within this % of SMA20 counts as a "touch" (used when SMA20 isn't inside the candle's high/low range)
+
+backtest:
+  since: "2023-01-01T00:00:00Z"
+  initial_balance: 10000
+  position_size_pct: 100    # % of available balance used per trade
+  fee_pct: 0.1              # taker fee, percent per trade (Binance spot default)
+  data_file: data/btc_usdt_1h.csv
+
+paper:
+  initial_balance: 10000
+  position_size_pct: 100
+  fee_pct: 0.1
+  state_file: logs/paper_state.json
+  trade_log_file: logs/paper_trades.csv
+  poll_seconds: 60           # how often to check for a newly closed candle
